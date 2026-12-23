@@ -1,0 +1,39 @@
+# Build outputs
+build/
+**/build/
+out/
+**/out/
+.gradle/
+**/.gradle/
+
+# Minecraft dev runs & debug artifacts
+run/
+**/run/
+debug-output/
+*.png
+!docs/images/*.png
+
+# IDE / OS
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Secrets & local machine configs (PUBLIC REPO SAFETY)
+.env
+.env.*
+*.key
+*.pem
+*.p12
+secrets.*
+local.properties
+
+# Logs & crash reports
+logs/
+**/logs/
+crash-reports/
+*.log
+hs_err_pid*.log
+replay_pid*.log
