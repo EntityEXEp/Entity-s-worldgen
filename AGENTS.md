@@ -31,6 +31,7 @@
 ## Key References
 - Checkpoint & active task: `docs/STATUS.md`
 - Spec: `docs/PROJECT_SPEC.md`
+- Caves spec: `docs/CAVES_SPEC.md`
 - Architecture: `docs/ARCHITECTURE.md`
 - Decisions: `docs/DECISIONS.md`
 - Polish micro-task roadmap: `docs/PLAN_PRAC.md`

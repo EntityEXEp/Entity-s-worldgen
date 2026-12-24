@@ -22,6 +22,7 @@ Maximum achievable geological and physical realism, playable and well-optimized 
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — Contribution terms under All Rights Reserved
 - [`CHANGELOG.md`](CHANGELOG.md) — Version history (Keep a Changelog)
 - [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md) — Locked decisions, pending proposals, and open topics
+- [`docs/CAVES_SPEC.md`](docs/CAVES_SPEC.md) — Complete cave math, SDF profiles, fluid solver, and micro-environments (`ADR-018`, `ADR-019`)
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Multi-loader module design, 3-level grid, math models, testing
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) — Architecture Decision Records (ADRs)
 - [`docs/STATUS.md`](docs/STATUS.md) — Current checkpoint & single active task

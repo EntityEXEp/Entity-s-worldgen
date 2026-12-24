@@ -1,8 +1,8 @@
 # Entity's Worldgen — Architecture Blueprint
 
 > Status: **Design Phase** (`0.0.0-design`). Module boundaries and invariants are locked unless superseded by an ADR in `docs/DECISIONS.md`.  
-> **Audit note:** Author has not yet individually re-audited legacy entries `ADR-001`–`ADR-023` line by line; review alongside the archived AI conversation before closing Phase 0.  
-> Roadmap step IDs refer to [`docs/PLAN_PRAC.md`](PLAN_PRAC.md).
+> Legacy `ADR-001`–`ADR-023` checked by AI against the archived transcript; author explicitly verified mountain heights ASL, fungal cave variants (`ADR-018`), and full `v1.0.0` scope (`2026-12-24`).  
+> Roadmap step IDs refer to [`docs/PLAN_PRAC.md`](PLAN_PRAC.md). Full cave equations, SDF profiles, fluid solver rules, and micro-environments live in [`docs/CAVES_SPEC.md`](CAVES_SPEC.md).
 
 ## 1. Multi-Loader Repository Structure
 Planned layout (based on `MultiLoader-Template` + `ModDevGradle` Vanilla-mode for `common`, `ModDevGradle` for `neoforge`, `Fabric Loom` for `fabric`; `Stonecutter` evaluated later for `1.21.11` / `26.x`):
@@ -13,7 +13,7 @@ Entity-s-worldgen/
 ├── common/       # Thin MC adapter: ChunkGenerator, BiomeSource, MapCodec, Beardifier, ID wrapper
 ├── neoforge/     # NeoForge 1.21.1 bootstrap, registries, commands
 ├── fabric/       # Fabric 1.21.1 bootstrap, registries, commands (uses fabric-api)
-└── docs/         # Spec, architecture, ADRs, status, handoff, Polish work plan
+└── docs/         # Spec, caves spec, architecture, ADRs, status, handoff, Polish work plan
 ```
 
 ### Hard Dependency, Precision & Concurrency Rules
@@ -36,7 +36,7 @@ Entity-s-worldgen/
 - Coarse resolution (~`128` blocks/cell; `64×64` core = `8192×8192` blocks + `32`-cell halo each side ≈ `4096` blocks -> `128×128` array).
 - Default LRU budget: **`~64 MB` RAM** (`~21` channels: `16×4 B + 5×1 B` = **`1,104 KB` / `1.08 MB` per tile** uncompressed; `64` tiles would take `69.0 MB` raw, so inside `~64 MB` with ~`14 MB` overhead expect **`~46` uncompressed tiles**, covering `>3,000 km²`, or more with compact packing).
 - Computes:
-  - Tectonic plates (Warped Voronoi, crust type, thickness, velocity vector, convergent/divergent/shear boundary type & stress), mantle hotspots.
+  - Tectonic plates (Warped Voronoi, crust type, thickness, velocity vector, convergent/divergent/shear boundary type & stress), mantle hotspots, plus **long-wavelength vs. short-wavelength terrain smoothness tuning parameter** (Titan/Earth comparative planetology insight for long-river continuity vs. rugged ranges `[OPEN - Topic E]`).
   - Oceanic bathymetry (`ADR-022`: shelf `Y = 42..62`, slope, abyssal plain `Y = -20..20`, broad **`Y = 24..38`** monument plateaus/ridges/seamounts capped below `Y = 39` monument floor, trenches `Y = -60..-120`, island arcs).
   - **`Lone Island` (`ADR-025`):** explicit radial falloff around `(0, 0)` for diameter **`9,000–11,000`** blocks (radius `4,500–5,500`) + outer islet ring (incl. isolated `mushroom_fields` & atolls), so no second continent spawns outside.
   - Warped latitude bands (`double` coords; `~16–20k` full cycle on global presets, **one pole-to-equator half-cycle `8,000–10,000`** on `Lone Island`; `clamped` vs. `periodic` behavior beyond island edge `[OPEN - Topic E]`), 3-cell zonal winds, moisture advection with ocean/land evaporation, `evapotranspirationMm`, Clausius-Clapeyron-inspired orographic lift/rainout & rain shadows.
@@ -51,12 +51,12 @@ Entity-s-worldgen/
 - Thread-safe per-tile cache (`ConcurrentHashMap` / fine-grained per-tile compute lock — **never** a global lock).
 - Computes:
   - **Upstream drainage inheritance (`ADR-007`):** inherits upstream `drainageArea` / boundary flux from **`Level 0`** because a `~512`-block halo alone cannot capture continental trunk catchments.
-  - Stream Power incision + mandatory Hillslope Diffusion:
+  - **Grid-based parallel erosion (NEVER sequential particle/droplet erosion across tile seams):** Stream Power incision + mandatory Hillslope Diffusion:
     `dz/dt = U - K * A^m * S^n + D * laplacian(z)` (`m/n ≈ 0.40–0.45`, diffusion active to avoid singular ridge spikes).
   - Thermal/talus slippage (angle of repose).
   - Simple craters (`D = 40–150`), volcanic cones, fissure vents, cinder cones, fjords, secondary tributaries, Hack's Law (`A ∝ l^1.67`), hydraulic geometry width/depth, Manning-inspired flow vector `(flowX, flowZ, speed)`, lowland meandering splines.
   - Static `waterTable`, static `soilMoisture`, and lightweight **Mod #3 2D/regional fields**: `channelBedY`, `bankfullY` (floodplain), `riverWidth`, `floodRisk`, `soilPermeability`, `waterBodyType`, `watershedId`, `drainageArea`.
-  - `[PENDING ADR-019]` Deterministic 3D Cave Graph indexed into chunk spatial-hash buckets (checks ~`5–20` nearby segments per chunk). Five SDF profile names appear in `PLAN_PRAC.md` `6.3`; formulas and full zone/micro-environment lists are **not yet transcribed into the repo**.
+  - **3D Cave Graph (`ADR-019`, [`docs/CAVES_SPEC.md`](CAVES_SPEC.md)):** deterministic regional cave graph (Dreybrodt kinetics, Palmer 5 topologies, multi-level water zones, karst springs) indexed into chunk spatial-hash buckets (checks ~`5–20` nearby segments per chunk).
 
 ### Level 2 — Chunk `16×16` Voxel Synthesis (+ Analytical Sub-16 Details)
 - Fast `getBaseHeight()` / `getBaseColumn()` queries **Level 0/1 directly** (zero 3D voxel generation).
@@ -65,12 +65,13 @@ Entity-s-worldgen/
 - Analytical sub-16 overlay sharpens narrow river beds (`4–8` blocks), waterfalls, crater rims, sea stacks, cenote openings, and lava tube arches.
 - Applies:
   - 3D rock provinces & folded strata (uplifted in mountains).
-  - `[PENDING ADR-019]` Cave carving via `smin` + anisotropic wall noise + `LocalFluidSolver`.
+  - **Cave carving (`ADR-019`, [`docs/CAVES_SPEC.md`](CAVES_SPEC.md)):** 5 bounded block-unit SDF cross-sections (singularity-free Quilez `k0*(k0-1)/k1` ellipse approx.) blended via polynomial `smin` + anisotropic wall noise + `LocalFluidSolver` + sand/gravel roof arch protection.
   - Vanilla `Beardifier` (`terrain_adaptation`) integration.
-  - Surface stratification by slope, altitude, latitude, `soilMoisture`, and rock province (`powder_snow` alpine/glacial only).
+  - Surface stratification by slope, altitude, latitude, `soilMoisture`, and rock province (`powder_snow` alpine/glacial & rare glacial-cave niches only).
   - Bed sealing (`4–5` blocks solid rock/clay under riverbeds/lakes/oceans).
-  - **Lava & bedrock (`ADR-017`, `ADR-029`):** lava **only** in selected lowest deep cavities/fissures at **`Y = -208..-255`** (over solid bedrock `-256`, mingling around tapered `-255..-251`; NOT flooding all deep caves), active volcanic magma chambers/craters, rare deep fault/dyke pockets (`Y = -40..-208`) for survival Nether-portal access, and vanilla `ruined_portal`; rock/mineral fumaroles use `magma_block` + mineral deposits + `soul_sand` in hot water pools (**zero hidden `campfire` block entities**). Bedrock at `-256..-251` (6 layers inclusive, tapered; `-256` solid).
-  - All **53 naturally generating** vanilla `1.21.1` Overworld biomes mapped cleanly via `BiomeMapper` (`ADR-008`), underground biomes (`deep_dark`, `lush_caves`, `dripstone_caves`), survival-balanced elongated ore veins & province motherlodes, procedural trees (all **9 vanilla Overworld `1.21.1` wood types**, strictly within `3×3` chunk safe boundary; no `pale_oak`, no Nether `crimson`/`warped`), vanilla features & structures.
+  - **Lava & bedrock (`ADR-017`, `ADR-029`):** lava **only** in selected lowest deep cavities/fissures at **`Y = -208..-255`** (over solid bedrock `-256`, mingling around tapered `-255..-251`; regular tectonic/karst cathedrals keep floors `>= -207`, while rare *Magmatic Abyss* cathedrals extending into `-208..-220` may cradle a bottom lava lake), active volcanic magma chambers/craters, rare deep fault/dyke pockets (`Y = -40..-208`) for survival Nether-portal access, and vanilla `ruined_portal`; rock/mineral fumaroles use `magma_block` + mineral deposits + `soul_sand` in hot water pools (**zero hidden `campfire` block entities**). Bedrock at `-256..-251` (6 layers inclusive, tapered; `-256` solid).
+  - All **53 naturally generating** vanilla `1.21.1` Overworld biomes mapped cleanly via `BiomeMapper` (`ADR-008`), underground biomes (`deep_dark`, `lush_caves`, `dripstone_caves`), plus **`4×4×4` biome isolation (`ADR-018`)**: `Deep Mycelial Sanctuary` (`minecraft:mushroom_fields`) MUST stay strictly inland at `Y <= surface - 20` and sealed from open surface canyons, sinkholes, and sea caves/oceans (preventing `4×4×4` biome bleed onto surface grass/meadows and ocean `drowned` intrusion), with **sparse `shroomlight` accents inside giant mushroom caps plus a few lower clusters near sanctuary pools reaching light `>= 9` on adjacent `mycelium` so mooshrooms spawn naturally**; `Saprotrophic Dark-Rot Cavern` inherits surrounding non-peaceful biome; `Bioluminescent Spore & Root Grotto` maps to `lush_caves` with rare sparse `shroomlight` points.
+  - Survival-balanced elongated ore veins & province motherlodes (with mixed cave-wall exposure per `ADR-019`), procedural trees (all **9 vanilla Overworld `1.21.1` wood types**, strictly within `3×3` chunk safe boundary; no `pale_oak`, no Nether `crimson`/`warped`), vanilla features & structures.
 
 ## 3. Critical Phase 4 Verification Items (Inspect Decompiled MC `1.21.1` Source & Live Tests)
 Do NOT guess these from memory — verify directly when building `common`:
@@ -80,8 +81,8 @@ Do NOT guess these from memory — verify directly when building `common`:
 4. **Ocean Monument Plateau Strategy (`ADR-022`):** vanilla `OceanMonumentStructure` checks `deep_ocean` (16-block square) + aquatic (29-block square), NOT seafloor depth — verify `#minecraft:has_structure/ocean_monument` and keep `deep_ocean` on abyssal plains (`Y = -20..20`). Determine whether enforcing `Y = 24..38` plateaus (monument floor `Y = 39`, spawn volume `Y = 39–61`, top solid block `Y = 60`) can be done cleanly via custom structure check / placement hook without stripping `deep_ocean` (or, if needed, a tiny surgical structure-only Mixin — `ADR-009` restricts *water-physics* Mixins), preserving *YUNG's Better Ocean Monuments* and Explorer Maps.
 5. **Server-side / vanilla-client join test (`ADR-027`):** verify exact `neoforge.mods.toml` / `fabric.mod.json` flags (note: `fabric` module implementation itself is Phase 9) against official loader docs and confirm whether a vanilla client joins a dedicated NeoForge `1.21.1` server running our custom `ChunkGenerator` codec cleanly.
 6. **Vanilla feature/carver disabling (`ADR-017`):** verify the exact split between `noise_settings` / `ChunkGenerator` and biome JSONs for disabling noise caves, aquifers, carvers (`cave`/`canyon`), `lake_water`, and `lake_lava_*`.
-7. **Distant Horizons (`3.3.x–3.4.x`) checks:** full-chunks LOD generation on tall heights + `getBlockState()` Y-position validation (`±1M` bounds). ***Vertigo* is excluded (`ADR-024`).**
-8. **Temperature mods (*Cold Sweat, Tough As Nails, Serene Seasons*):** verify altitude-cooling curves on `Y = 400–900` peaks.
+7. **Distant Horizons (`3.3.x–3.4.x`) checks:** full-chunks LOD generation on tall heights + `getBlockState()` Y-position validation (`±1M` bounds) + optional Java 21 `-XX:+UseZGC -XX:+ZGenerational` GC pause benchmark. ***Vertigo* is excluded (`ADR-024`).**
+8. **Temperature mods (*Cold Sweat, Tough As Nails, Serene Seasons*):** verify altitude-cooling curves on `Y = 400–900+` peaks.
 9. **Nether portal scan latency** across `logical_height = 1280` + early smoke test with *C2ME*, *Distant Horizons*, *Create*, *Lithium*, and *FerriteCore* + **`spark` (dev-only) CPU/RAM/GC profiling** (`ADR-023`).
 
 ## 4. Public API Contract (Draft — Signatures `[OPEN - Topic E]`)
@@ -91,7 +92,7 @@ Lightweight read-only 2D/regional physical fields planned (zero heavy unused 3D 
 - Climate & atmosphere: `temperatureCelsius`, `precipitationMm`, `evapotranspirationMm`, `windX`, `windZ`, `orographicLift`
 - Soil & groundwater (static in `v1.0.0`): `soilMoisture`, `soilPermeability`, `waterTableY`, `waterBodyType`
 - Rivers & Mod #3 flood baseline: `watershedId`, `drainageAreaM2`, `riverFlowX`, `riverFlowZ`, `riverSpeedMs`, `riverOrder`, `riverWidth`, `channelBedY`, `bankfullY`, `floodRisk`
-- Ecology & geology: `ecosystemId`, `caveBiomeId`, `geologicalFeatureSites` (e.g., `GEOTHERMAL_VENT`, `HYDROTHERMAL_VENT`, `IMPACT_CRATER`, `VOLCANO`, `FISSURE_VENT`, `FUMAROLE`, `CINDER_CONE`, `ATOLL`, `CENOTE` — full enum `[OPEN - Topic E]`)
+- Ecology & geology: `ecosystemId`, `caveBiomeId`, `geologicalFeatureSites` (e.g., `GEOTHERMAL_VENT`, `HYDROTHERMAL_VENT`, `IMPACT_CRATER`, `VOLCANO`, `FISSURE_VENT`, `FUMAROLE`, `CINDER_CONE`, `ATOLL`, `CENOTE`, `KARST_SPRING` — full enum `[OPEN - Topic E]`)
 
 ## 5. Persistence, Config, Commands & Public CI
 - Global config: `config/entitys_worldgen.json` (shared across NeoForge & Fabric) with `configSchemaVersion`, non-destructive migration (fill missing defaults without wiping user edits), and configurable cache RAM budget (default `~256 MB`, `ADR-026`).
