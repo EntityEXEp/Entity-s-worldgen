@@ -1,6 +1,6 @@
 # Entity's Worldgen
 
-A realistic, physics- and geology-inspired world generation mod for Minecraft — built for survival playability using vanilla blocks and biomes first.
+A realistic, physics- and geology-inspired world generation mod for Minecraft — built to be playable and well-optimized for survival using 100% vanilla MC `1.21.1` blocks and biomes first.
 
 > **Status:** Early Design Phase (`0.0.0-design`). No mod code has been written yet.
 
@@ -15,7 +15,7 @@ A realistic, physics- and geology-inspired world generation mod for Minecraft �
 - **Initial Target:** Minecraft `1.21.1` (`NeoForge`, then `Fabric`) — Overworld only in `v1.0.0`
 
 ## Core Ideology
-Maximum achievable geological and physical realism while remaining fun, fair, and stable for survival gameplay.
+Maximum achievable geological and physical realism, playable and well-optimized for survival — server-side core with optional client features, 100% vanilla MC `1.21.1` blocks, and lightweight read-only 2D/regional data ready for temperature mods and future climate/weather/flood extensions (Mod #3).
 
 ## Documentation
 - [`AGENTS.md`](AGENTS.md) — Short rules file for AI coding agents

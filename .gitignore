@@ -20,6 +20,7 @@ debug-output/
 .DS_Store
 Thumbs.db
 Desktop.ini
+rozmowazai.md
 
 # Secrets & local machine configs (PUBLIC REPO SAFETY)
 .env
